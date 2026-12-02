@@ -2,7 +2,7 @@ import z from "zod";
 import { AppError } from "./errors";
 
 export const paginationQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(200),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().min(1).max(100).optional(),
 });
 
@@ -14,7 +14,7 @@ const invalidCursorError = (): AppError =>
   new AppError(400, "INVALID_CURSOR", "The page cursor is invalid");
 
 export const encodeCursor = ({ createdAt, id }: CursorKey): string =>
-  Buffer.from(JSON.stringify([createdAt.toLocaleDateString(), id])).toString(
+  Buffer.from(JSON.stringify([createdAt.toISOString(), id])).toString(
     "base64url",
   );
 
@@ -32,7 +32,7 @@ export const decodeCursor = (cursor: string): CursorKey => {
   }
 };
 
-export const olderThenCursor = (cursor: string | undefined) => {
+export const olderThanCursor = (cursor: string | undefined) => {
   if (!cursor) {
     return {};
   }

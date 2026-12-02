@@ -1,4 +1,5 @@
 import z from "zod";
+import { paginationQuery } from "../../lib/pagination";
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9]{1,9}$/;
 
@@ -12,6 +13,8 @@ export const CreateProjectBody = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 
+export type CreateProjectInput = z.infer<typeof CreateProjectBody>;
+
 export const UpdateProjectBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
@@ -19,8 +22,8 @@ export const UpdateProjectBody = z.object({
 
 export type UpdateProjectInput = z.infer<typeof UpdateProjectBody>;
 
-export const ListProjectQuery = z.object({
+export const ListProjectQuery = paginationQuery.extend({
   status: z.enum(["ACTIVE", "ARCHIVED"]).default("ACTIVE"),
 });
 
-export type CreateProjectInput = z.infer<typeof CreateProjectBody>;
+export type ListProjectInput = z.infer<typeof ListProjectQuery>;

@@ -152,3 +152,100 @@ describe("update, archive and delete projects", () => {
     expect(await prisma.project.count()).toBe(0);
   });
 });
+
+describe("project list pagination", () => {
+  // createdAt হাতে বসানো: কোনটা নতুন সেটা নিশ্চিত জানা থাকে
+  const seedProjects = async (orgId: string, count: number) => {
+    const base = Date.parse("2026-01-01T00:00:00Z");
+    await prisma.project.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        organizationId: orgId,
+        name: `Project ${i + 1}`,
+        key: `P${i + 1}`,
+        createdAt: new Date(base + i * 60_000),
+      })),
+    });
+  };
+
+  it("walks every page newest first with no duplicates", async () => {
+    const { owner, org, base } = await ownerWithOrg();
+    await seedProjects(org.id, 5);
+
+    const names: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const url: string = cursor
+        ? `${base}?limit=2&cursor=${cursor}`
+        : `${base}?limit=2`;
+      const res = await owner.agent.get(url);
+      expect(res.status).toBe(200);
+      names.push(...(res.body.data as { name: string }[]).map((p) => p.name));
+      cursor = res.body.nextCursor as string | null;
+      pages += 1;
+    } while (cursor);
+
+    expect(pages).toBe(3);
+    expect(names).toEqual([
+      "Project 5",
+      "Project 4",
+      "Project 3",
+      "Project 2",
+      "Project 1",
+    ]);
+  });
+
+  it("breaks ties on createdAt by id", async () => {
+    const { owner, org, base } = await ownerWithOrg();
+    const sameTime = new Date("2026-01-01T00:00:00Z");
+    await prisma.project.createMany({
+      data: ["A", "B", "C", "D"].map((key) => ({
+        organizationId: org.id,
+        name: key,
+        key: `T${key}`,
+        createdAt: sameTime,
+      })),
+    });
+
+    const first = await owner.agent.get(`${base}?limit=2`);
+    const second = await owner.agent.get(
+      `${base}?limit=2&cursor=${first.body.nextCursor}`,
+    );
+
+    const ids = [...first.body.data, ...second.body.data].map(
+      (p: { id: string }) => p.id,
+    );
+    expect(new Set(ids).size).toBe(4);
+    expect(second.body.nextCursor).toBeNull();
+  });
+
+  it("does not repeat a project when a new one is added between pages", async () => {
+    const { owner, org, base } = await ownerWithOrg();
+    await seedProjects(org.id, 4);
+
+    const first = await owner.agent.get(`${base}?limit=2`);
+    await owner.agent.post(base).send({ name: "Brand new", key: "NEW" });
+    const second = await owner.agent.get(
+      `${base}?limit=2&cursor=${first.body.nextCursor}`,
+    );
+
+    expect((second.body.data as { name: string }[]).map((p) => p.name)).toEqual(
+      ["Project 2", "Project 1"],
+    );
+  });
+
+  it.each(["0", "101", "abc"])("returns 422 for limit=%s", async (limit) => {
+    const { owner, base } = await ownerWithOrg();
+    const res = await owner.agent.get(`${base}?limit=${limit}`);
+
+    expect(res.status).toBe(422);
+  });
+
+  it("returns 400 INVALID_CURSOR for a tampered cursor", async () => {
+    const { owner, base } = await ownerWithOrg();
+    const res = await owner.agent.get(`${base}?cursor=not-a-real-cursor`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_CURSOR");
+  });
+});

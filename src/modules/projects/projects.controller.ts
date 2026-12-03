@@ -24,9 +24,9 @@ const listProjectHandler = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const { status } = ListProjectQuery.parse(req.query);
-  const data = await ProjectServices.listProjects(getMembership(req), status);
-  res.json({ data });
+  const query = ListProjectQuery.parse(req.query);
+  const page = await ProjectServices.listProjects(getMembership(req), query);
+  res.json(page);
 };
 
 const getProjectHandler = async (

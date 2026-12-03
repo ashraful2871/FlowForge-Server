@@ -6,10 +6,20 @@ import type {
 import { writeAudit } from "../../lib/audit";
 import { prisma } from "../../lib/db";
 import { conflictError, notFoundError } from "../../lib/errors";
+import {
+  NEWEST_FIRST,
+  olderThanCursor,
+  toPage,
+  type Page,
+} from "../../lib/pagination";
 import { assertCan } from "../../lib/policy";
 import { isUniqueViolation } from "../../lib/prismaErrors";
 import { parseIdParam } from "../../lib/validation";
-import type { CreateProjectInput, UpdateProjectInput } from "./projects.schema";
+import type {
+  CreateProjectInput,
+  ListProjectInput,
+  UpdateProjectInput,
+} from "./projects.schema";
 
 export type ProjectSummary = {
   id: string;
@@ -76,19 +86,22 @@ const CreateProject = async (
 
 const listProjects = async (
   actor: Membership,
-  status: ProjectStatus,
-): Promise<ProjectSummary[]> => {
+  query: ListProjectInput,
+): Promise<Page<ProjectSummary>> => {
   assertCan(actor.role, "project:read");
-  const projects = await prisma.project.findMany({
+  const rows = await prisma.project.findMany({
     where: {
       organizationId: actor.organizationId,
-      status,
+      status: query.status,
+      ...olderThanCursor(query.cursor),
     },
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: NEWEST_FIRST,
+    take: query.limit + 1,
   });
-  return projects.map(toProjectSummary);
+
+  const page = toPage(rows, query.limit);
+
+  return { ...page, data: page.data.map(toProjectSummary) };
 };
 
 const getProject = async (

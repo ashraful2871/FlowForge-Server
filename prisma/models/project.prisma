@@ -53,7 +53,7 @@ model Comment {
   taskId         String
   authorId       String?
   body           String
-  editAt         DateTime?
+  editedAt       DateTime?
   deleteAt       DateTime?
   createdAt      DateTime
 

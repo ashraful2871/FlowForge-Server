@@ -99,6 +99,7 @@ export const seedTwoOrgs = async () => {
     invitedById: b.user.id,
   });
   const bProject = await createProject(b.agent, orgB.id);
+  const bTask = await createTask(b.agent, orgB.id, bProject.id);
 
   return {
     agentA: a.agent,
@@ -108,6 +109,7 @@ export const seedTwoOrgs = async () => {
     bMemberId: bMember.user.id,
     bInviteId: bInvite.id,
     bProjectId: bProject.id,
+    bTaskId: bTask.id,
   };
 };
 
@@ -129,4 +131,25 @@ export const createProject = async (
     );
   }
   return res.body as TestProject;
+};
+
+export type TestTask = { id: string; key: string; number: number };
+
+// API দিয়ে task বানায়
+export const createTask = async (
+  agent: Agent,
+  orgId: string,
+  projectId: string,
+  body: Record<string, unknown> = {},
+): Promise<TestTask> => {
+  const res = await agent
+    .post(`/api/v1/orgs/${orgId}/projects/${projectId}/tasks`)
+    .send({ title: "Test task", ...body });
+
+  if (res.status !== 201) {
+    throw new Error(
+      `createTask failed: ${res.status} ${JSON.stringify(res.body)}`,
+    );
+  }
+  return res.body as TestTask;
 };

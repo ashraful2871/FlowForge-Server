@@ -41,7 +41,7 @@ const toProjectSummary = (project: Project): ProjectSummary => ({
   updatedAt: project.updatedAt,
 });
 
-const findProject = async (
+export const findProject = async (
   organizationId: string,
   rawId: unknown,
 ): Promise<Project> => {

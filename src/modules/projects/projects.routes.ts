@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { ProjectController } from "./projects.controller";
+import { createTaskRoute } from "../tasks/tasks.routes";
 
 export const createProjectRouter = (): Router => {
   const router = Router();
@@ -15,6 +16,7 @@ export const createProjectRouter = (): Router => {
   );
 
   router.delete("/:projectId", ProjectController.deleteProjectHandler);
+  router.use("/:projectId/tasks", createTaskRoute());
 
   return router;
 };

@@ -1,8 +1,9 @@
 import type { Membership, Task } from "../../generated/prisma/client";
 import type { TaskPriority, TaskStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/db";
-import { AppError, conflictError } from "../../lib/errors";
+import { AppError, conflictError, notFoundError } from "../../lib/errors";
 import { assertCan } from "../../lib/policy";
+import { parseIdParam } from "../../lib/validation";
 import { findProject } from "../projects/projects.service";
 import type { CreateTaskInput } from "./tasks.schema";
 
@@ -15,7 +16,7 @@ export type TaskSummary = {
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId: string | null;
-  reportedId: string | null;
+  reporterId: string | null;
   dueDate: string | null;
   version: number;
   createdAt: Date;
@@ -36,7 +37,7 @@ const toTaskSummary = (task: Task, projectKey: string): TaskSummary => ({
   status: task.status,
   priority: task.priority,
   assigneeId: task.assigneeId,
-  reportedId: task.reportedId,
+  reporterId: task.reporterId,
   dueDate: fromDateOnly(task.dueDate),
   version: task.version,
   createdAt: task.createdAt,
@@ -95,7 +96,7 @@ const createTask = async (
         description: input.description,
         priority: input.priority,
         assigneeId: input.assigneeId,
-        reportedId: actor.userId,
+        reporterId: actor.userId,
         dueDate: input.dueDate ? toDateOnly(input.dueDate) : undefined,
       },
     });
@@ -104,4 +105,29 @@ const createTask = async (
   return toTaskSummary(task, project.key);
 };
 
-export const TaskServices = { createTask };
+const getTask = async (
+  actor: Membership,
+  rawProjectId: unknown,
+  rawTaskId: unknown,
+): Promise<TaskSummary> => {
+  assertCan(actor.role, "project:read");
+
+  const project = await findProject(actor.organizationId, rawProjectId);
+  const id = parseIdParam(rawTaskId);
+
+  const task = await prisma.task.findFirst({
+    where: {
+      id,
+      organizationId: actor.organizationId,
+      projectId: project.id,
+    },
+  });
+
+  if (!task) {
+    throw notFoundError("Task not found");
+  }
+
+  return toTaskSummary(task, project.key);
+};
+
+export const TaskServices = { createTask, getTask };

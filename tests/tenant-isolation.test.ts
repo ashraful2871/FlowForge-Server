@@ -17,6 +17,12 @@ type Case = {
 const CASES: Case[] = [
   // ── ধরন ১: সরাসরি org B-র path ──
   {
+    name: "create a task in an org B project",
+    method: "post",
+    path: (s) => `/api/v1/orgs/${s.orgB.id}/projects/${s.bProjectId}/tasks`,
+    body: () => ({ title: "Hacked" }),
+  },
+  {
     name: "read org B",
     method: "get",
     path: (s) => `/api/v1/orgs/${s.orgB.id}`,
@@ -122,6 +128,19 @@ const CASES: Case[] = [
     method: "post",
     path: (s) => `/api/v1/orgs/${s.orgA.id}/projects/${s.bProjectId}/archive`,
   },
+
+  {
+    name: "read org B task through org A's path",
+    method: "get",
+    path: (s) =>
+      `/api/v1/orgs/${s.orgA.id}/projects/${s.bProjectId}/tasks/${s.bTaskId}`,
+  },
+  {
+    name: "create a task in org B project through org A's path",
+    method: "post",
+    path: (s) => `/api/v1/orgs/${s.orgA.id}/projects/${s.bProjectId}/tasks`,
+    body: () => ({ title: "Hacked" }),
+  },
 ];
 
 let seed: Seed;
@@ -170,6 +189,7 @@ describe("an Org A owner gets 404 for everything in Org B", () => {
     });
     expect(project).toMatchObject({ name: "Test Project", status: "ACTIVE" });
     expect(await prisma.project.count({ where: { name: "Hacked" } })).toBe(0);
+    expect(await prisma.task.count({ where: { title: "Hacked" } })).toBe(0);
   });
 
   it("does not show Org B in A's lists", async () => {

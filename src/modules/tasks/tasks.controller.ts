@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { CreateTaskBody } from "./tasks.schema";
+import { CreateTaskBody, ListTaskQuery } from "./tasks.schema";
 import { TaskServices } from "./tasks.service";
 import { getMembership } from "../../middleware/requireMembership";
 
@@ -26,7 +26,19 @@ const getTaskHandler = async (req: Request, res: Response): Promise<void> => {
   res.json(task);
 };
 
+const listTaskHandler = async (req: Request, res: Response): Promise<void> => {
+  const query = ListTaskQuery.parse(req.query);
+  const page = await TaskServices.listTask(
+    getMembership(req),
+    req.params.projectId,
+    query,
+  );
+
+  res.json(page);
+};
+
 export const TaskController = {
   createTaskHandler,
   getTaskHandler,
+  listTaskHandler,
 };

@@ -10,8 +10,22 @@ export type Page<T> = { data: T[]; nextCursor: string | null };
 
 type CursorKey = { createdAt: Date; id: string };
 
-const invalidCursorError = (): AppError =>
+export const invalidCursorError = (): AppError =>
   new AppError(400, "INVALID_CURSOR", "The page cursor is invalid");
+
+export const encodeCursorData = (value: unknown): string =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+
+export const decodeCursorData = <T>(cursor: string, shape: z.ZodType<T>): T => {
+  try {
+    const raw: unknown = JSON.parse(
+      Buffer.from(cursor, "base64url").toString("utf8"),
+    );
+    return shape.parse(raw);
+  } catch {
+    throw invalidCursorError();
+  }
+};
 
 export const encodeCursor = ({ createdAt, id }: CursorKey): string =>
   Buffer.from(JSON.stringify([createdAt.toISOString(), id])).toString(
@@ -49,15 +63,16 @@ export const NEWEST_FIRST = [
 ];
 
 export const toPage = <T extends CursorKey>(
-  row: T[],
+  rows: T[],
   limit: number,
+  cursorOf: (row: T) => string,
 ): Page<T> => {
-  const hasMore = row.length > limit;
-  const data = hasMore ? row.slice(0, limit) : row;
+  const hasMore = rows.length > limit;
+  const data = hasMore ? rows.slice(0, limit) : rows;
   const last = data.at(-1);
 
   return {
     data,
-    nextCursor: hasMore && last ? encodeCursor(last) : null,
+    nextCursor: hasMore && last ? cursorOf(last) : null,
   };
 };

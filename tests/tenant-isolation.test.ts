@@ -15,6 +15,11 @@ type Case = {
 // A-র agent দিয়ে প্রতিটা request; প্রতিটার উত্তর 404 হতে হবে
 // R2 থেকে প্রতিটা নতুন endpoint এই list-এ একটা row পাবে
 const CASES: Case[] = [
+  {
+    name: "list tasks of an org B project",
+    method: "get",
+    path: (s) => `/api/v1/orgs/${s.orgB.id}/projects/${s.bProjectId}/tasks`,
+  },
   // ── ধরন ১: সরাসরি org B-র path ──
   {
     name: "create a task in an org B project",
@@ -140,6 +145,11 @@ const CASES: Case[] = [
     method: "post",
     path: (s) => `/api/v1/orgs/${s.orgA.id}/projects/${s.bProjectId}/tasks`,
     body: () => ({ title: "Hacked" }),
+  },
+  {
+    name: "list org B tasks through org A's path",
+    method: "get",
+    path: (s) => `/api/v1/orgs/${s.orgA.id}/projects/${s.bProjectId}/tasks`,
   },
 ];
 

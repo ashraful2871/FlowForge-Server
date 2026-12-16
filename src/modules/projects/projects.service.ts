@@ -7,6 +7,7 @@ import { writeAudit } from "../../lib/audit";
 import { prisma } from "../../lib/db";
 import { conflictError, notFoundError } from "../../lib/errors";
 import {
+  encodeCursor,
   NEWEST_FIRST,
   olderThanCursor,
   toPage,
@@ -99,7 +100,7 @@ const listProjects = async (
     take: query.limit + 1,
   });
 
-  const page = toPage(rows, query.limit);
+  const page = toPage(rows, query.limit, encodeCursor);
 
   return { ...page, data: page.data.map(toProjectSummary) };
 };
